@@ -1,8 +1,8 @@
 {
   "total_firms_scanned": 24139,
   "signals_written": 6977,
-  "feed_date": "2026-11-28",
-  "source_url": "https://reports.adviserinfo.sec.gov/reports/CompilationReports/IA_FIRM_SEC_Feed_11_28_2026.xml.gz",
+  "feed_date": "2026-11-29",
+  "source_url": "https://reports.adviserinfo.sec.gov/reports/CompilationReports/IA_FIRM_SEC_Feed_11_29_2026.xml.gz",
   "counts": {
     "explicit_venture_exemption": 2335,
     "possible_venture_manager": 327,
