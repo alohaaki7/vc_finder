@@ -76,6 +76,9 @@ VEHICLE_HINT = re.compile(
     r"|public\s+markets|financing|collectibles|infrastructure|real\s+estate|\bcredit\b|\blending\b",
     re.IGNORECASE,
 )
+# "Snowball VC, a Series of Decile Start Fund, LP" is Snowball VC's own fund hosted on
+# VC Lab's shared legal shell, not a deal vehicle.
+PLATFORM_SERIES = re.compile(r",?\s+a\s+series\s+of\s+decile\s+start\s+fund\b.*$", re.IGNORECASE)
 FIRM_WORDS = {"ventures", "venture", "capital", "partners", "vc"}
 # "First Rays Venture Partners Management Company" registers the firm "First Rays Venture Partners"
 ADVISER_SUFFIX = re.compile(
@@ -346,7 +349,7 @@ def build_queue(leads: list[dict], done: set[str], today: datetime, done_manager
     fresh = [
         lead for lead in leads
         if lead.get("filing_date", "") >= cutoff and lead_key(lead) not in done
-        and not VEHICLE_HINT.search(lead.get("name", ""))
+        and not VEHICLE_HINT.search(PLATFORM_SERIES.sub("", lead.get("name", "")))
     ]
     new_firms = [lead for lead in fresh if lead.get("manager_status_code") == "likely_new"]
     raised = sorted(
@@ -413,10 +416,12 @@ def research(priority: str, lead: dict, treg: Treg, ai_check: bool = False) -> d
     registration, a site given with the lead) says what the website is.
     """
     spent_before = treg.spent_micro
-    fund = lead.get("name") or lead.get("firm_name", "")
+    fund = PLATFORM_SERIES.sub("", lead.get("name") or "") or lead.get("firm_name", "")
     brand = lead.get("brand") or brand_of(fund)
     words = brand_words(brand)
     people = [p for p in str(lead.get("sec_people") or "").split("; ") if p]
+    if not people and PLATFORM_SERIES.search(lead.get("name") or "") and lead.get("contact_name"):
+        people = [lead["contact_name"]]  # the GP listed on a platform-hosted fund
     record_site = str(lead.get("record_site") or "").strip()
     record_name = lead.get("record_name", "")
 
