@@ -44,8 +44,25 @@ def parse_manager_states(value):
     return states or None
 
 
+# A platform series such as "Snowball VC, a Series of Decile Start Fund, LP" is the
+# named manager's own fund; the platform is only the legal shell.
+PLATFORM_FUND_SERIES_PATTERN = re.compile(
+    r"^\s*(.+?),?\s+a\s+series\s+of\s+decile\s+start\s+fund\b",
+    re.IGNORECASE,
+)
+
+
+def platform_fund_label(value):
+    """Return the hosted fund's own name for a platform series label, else ''."""
+    match = PLATFORM_FUND_SERIES_PATTERN.match(str(value or ""))
+    return match.group(1).strip(" ,\"") if match else ""
+
+
 def extract_series_manager_name(value):
     """Recover the operating-manager candidate from a verbose SEC series label."""
+    platform_label = platform_fund_label(value)
+    if platform_label:
+        return platform_label
     match = re.search(
         r"(?:a\s+)?series\s+of\s+(.+?)(?:,?\s+(?:l\.?p\.?|l\.?l\.?c\.?|inc\.?|ltd\.?)\s*$|$)",
         str(value or ""),

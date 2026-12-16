@@ -13,6 +13,7 @@ from build_monthly_prospects import (
     PUBLIC_LAUNCH_SIGNAL_TYPES,
     extract_series_manager_name,
     has_explicit_non_vc_metadata,
+    platform_fund_label,
     normalize_identity,
 )
 
@@ -104,6 +105,8 @@ def operating_firm_candidate(row):
 def needs_identity_resolution(row, firm):
     """Keep vehicle-only VC filings out of the firm list without deleting them."""
     legal_name = str(row.get("name") or row.get("firm_name") or "")
+    if platform_fund_label(legal_name):
+        return False  # the fund's own name is the operating identity
     series_parent = extract_series_manager_name(legal_name)
     if series_parent:
         return bool(

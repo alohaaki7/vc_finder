@@ -337,6 +337,91 @@ def extract_series_manager_name(firm_name):
     return match.group(1).strip(" ,\"") if match else ""
 
 
+# Platforms that file each emerging manager's own fund as a series of one shared LP.
+# The platform's entities and staff sign every filing, so its name says nothing about
+# who runs the fund; that manager is listed on the Form D as a promoter.
+PLATFORM_FUND_SERIES_PATTERN = re.compile(
+    r"^\s*(?P<fund>.+?),?\s+a\s+series\s+of\s+(?P<platform>decile\s+start\s+fund)\b",
+    re.IGNORECASE,
+)
+PLATFORM_LABELS = {"decile start fund": "VC Lab (Decile Start Fund)"}
+PLATFORM_STAFF_PATTERN = re.compile(r"\bdecile\b|\bressi\b|^long\s+pham$", re.IGNORECASE)
+
+
+def split_related_people(value):
+    """Return `Name (Role)` entries from a parsed list or a saved `; `-joined string."""
+    if isinstance(value, (list, tuple)):
+        return [str(item).strip() for item in value if str(item).strip()]
+    return [item.strip() for item in str(value or "").split(";") if item.strip()]
+
+
+def platform_hosted_fund(issuer_name, related_people=()):
+    """Describe a manager's own fund hosted on a platform series, or return None.
+
+    "Snowball VC, a Series of Decile Start Fund, LP" is Snowball VC's own first fund;
+    the people listed as promoter are its GPs.
+    """
+    match = PLATFORM_FUND_SERIES_PATTERN.match(str(issuer_name or ""))
+    if not match:
+        return None
+    fund_label = match.group("fund").strip(" ,\"")
+    promoters, others = [], []
+    for entry in split_related_people(related_people):
+        name = extract_related_name(entry)
+        if not name or PLATFORM_STAFF_PATTERN.search(name):
+            continue
+        role = entry[len(name):] if entry.startswith(name) else entry
+        (promoters if "promoter" in role.lower() else others).append(entry)
+    # People before the LLCs some GPs list as promoter alongside themselves
+    gp_people = sorted(promoters or others, key=lambda entry: is_entity_identity(extract_related_name(entry)))
+    return {
+        "fund_label": fund_label,
+        "firm_name": clean_firm_name(fund_label) or fund_label,
+        "platform": PLATFORM_LABELS.get(re.sub(r"\s+", " ", match.group("platform").lower()), match.group("platform")),
+        "gp_people": gp_people,
+        "gp_names": [extract_related_name(entry) for entry in gp_people],
+    }
+
+
+def platform_identity_matched(row):
+    """True when a saved verdict was decided by the platform's own name, entities or staff."""
+    matched = " ".join(str(row.get(key) or "") for key in ("manager_matched_identity", "manager_history_name"))
+    return bool(PLATFORM_STAFF_PATTERN.search(matched)) or not str(row.get("manager_matched_identity") or "").strip()
+
+
+def assess_platform_fund(platform, fund_stage, history):
+    """Manager verdict for a fund hosted on a platform series."""
+    gps = ", ".join(platform["gp_names"]) or "not named on the filing"
+    base = {
+        "manager_history_count": history.get("count", 0),
+        "manager_first_filing_date": history.get("first_filing_date", ""),
+        "manager_history_name": history.get("filing_name", ""),
+        "manager_history_url": history.get("filing_url", ""),
+        "manager_matched_identity": history.get("matched_identity", ""),
+    }
+    if history.get("found"):
+        return {**base, "manager_status_code": "existing_manager", "manager_status": "Existing manager",
+                "manager_novelty_score": 5, "manager_confidence": "High",
+                "manager_history_reason": history.get("reason", "")}
+    if fund_stage in {"Fund II", "Later Fund"}:
+        return {**base, "manager_status_code": "existing_manager", "manager_status": "Existing manager",
+                "manager_novelty_score": 10, "manager_confidence": "Medium",
+                "manager_history_reason": f"{fund_stage} in the fund name indicates an earlier fund."}
+    reason = (
+        f"Own fund hosted on {platform['platform']}, so the platform's other filings are not "
+        f"this manager's history. GP listed on the filing: {gps}."
+    )
+    if history.get("checked"):
+        reason += f" No earlier Form D matched the fund or GP name back to {HISTORY_START_DATE[:4]}."
+        confidence = "High"
+    else:
+        reason += " The GP's own SEC history check is incomplete and runs again next refresh."
+        confidence = "Medium"
+    return {**base, "manager_status_code": "likely_new", "manager_status": "Likely new firm",
+            "manager_novelty_score": 85, "manager_confidence": confidence,
+            "manager_history_reason": reason}
+
+
 def clean_firm_name(firm_name):
     """Return the best operating-manager name while preserving the raw issuer elsewhere."""
     clean_name = extract_series_manager_name(firm_name) or str(firm_name or "")
@@ -993,6 +1078,35 @@ def split_saved_issues(value):
     return industry.strip(), fund_type.strip()
 
 
+def reassess_platform_lead(row, platform):
+    """Point a saved platform-series row at the fund's own name and GP.
+
+    A verdict that came from the GP's own history is kept; one that came from the
+    platform's shared name or staff is replaced.
+    """
+    fund_stage = classify_fund_stage(platform["fund_label"])
+    row["fund_stage"] = fund_stage
+    row["firm_name"] = platform["firm_name"]
+    if platform["gp_people"]:
+        row["contact_name"] = platform["gp_names"][0]
+        row["contact_title"] = "General Partner (promoter on Form D)"
+    industry, fund_type = split_saved_issues(row.get("issues"))
+    saved_reason = str(row.get("manager_history_reason") or "")
+    reason = non_vc_reason(industry, fund_type)
+    if reason:
+        row.update({"manager_status_code": "not_vc", "manager_status": "Not a VC fund",
+                    "manager_novelty_score": 0, "manager_confidence": "High",
+                    "manager_history_reason": reason})
+    elif saved_reason.startswith("Own fund hosted on") or saved_reason.startswith(f"{fund_stage} in the fund name"):
+        pass  # already assessed under the platform rules
+    elif row.get("manager_status_code") == "existing_manager" and not platform_identity_matched(row):
+        pass  # the fund's own name or GP raised an earlier fund
+    else:
+        row.update(assess_platform_fund(platform, fund_stage, {"found": False, "checked": False}))
+    row["signal_type"] = row.get("manager_status", "")
+    return row
+
+
 def reassess_saved_lead(row):
     """Re-apply name and SEC-category rules to a saved row without new SEC requests.
 
@@ -1001,6 +1115,9 @@ def reassess_saved_lead(row):
     """
     name = str(row.get("name") or row.get("firm_name") or "")
     code = row.get("manager_status_code") or "not_checked"
+    platform = platform_hosted_fund(name, row.get("all_contacts"))
+    if platform:
+        return reassess_platform_lead(row, platform)
     fund_stage = classify_fund_stage(name)
     row["fund_stage"] = fund_stage
     industry, fund_type = split_saved_issues(row.get("issues"))
@@ -1710,8 +1827,11 @@ def run_pipeline(days=30, lead_type="vc", min_size=0, output_file="ALL_VC_LEADS.
             
             # Format clean firm name
             clean_name = clean_firm_name(firm_name)
+            platform = platform_hosted_fund(firm_name, xml_info["related_people"])
+            if platform:
+                clean_name = platform["firm_name"]
 
-            fund_stage = classify_fund_stage(firm_name)
+            fund_stage = classify_fund_stage(platform["fund_label"] if platform else firm_name)
 
             # Saved leads already passed the freshness gate when they were found
             if not c.get("recheck") and not lead_matches_target(c, xml_info, fund_stage, lead_type, min_size, days):
@@ -1725,15 +1845,28 @@ def run_pipeline(days=30, lead_type="vc", min_size=0, output_file="ALL_VC_LEADS.
                 seen_filings[adsh] = c.get("filing_date", "")
                 continue
 
-            history = find_manager_history(
-                c,
-                clean_name,
-                xml_info,
-                cache=history_cache,
-                logger=logger,
-                skip_contacts=skip_contacts,
-            )
-            manager_assessment = assess_manager_novelty(c, xml_info, fund_stage, history)
+            if platform:
+                # Search only the fund's own name and GPs: the platform's name, staff,
+                # phone and address are on every fund it hosts.
+                history = find_manager_history(
+                    {**c, "name": platform["fund_label"]},
+                    clean_name,
+                    {**xml_info, "related_people": platform["gp_people"], "phone": "", "street": ""},
+                    cache=history_cache,
+                    logger=logger,
+                    skip_contacts=skip_contacts,
+                )
+                manager_assessment = assess_platform_fund(platform, fund_stage, history)
+            else:
+                history = find_manager_history(
+                    c,
+                    clean_name,
+                    xml_info,
+                    cache=history_cache,
+                    logger=logger,
+                    skip_contacts=skip_contacts,
+                )
+                manager_assessment = assess_manager_novelty(c, xml_info, fund_stage, history)
             logger(
                 f"    ↳ Manager check: {manager_assessment['manager_status']} "
                 f"({manager_assessment['manager_confidence']} confidence)"
@@ -1771,7 +1904,10 @@ def run_pipeline(days=30, lead_type="vc", min_size=0, output_file="ALL_VC_LEADS.
             # Parse contact name/title from related persons
             contact_name = "View Team on SEC/LinkedIn"
             contact_title = "General Partner"
-            if xml_info["related_people"]:
+            if platform and platform["gp_people"]:
+                contact_name = platform["gp_names"][0]
+                contact_title = "General Partner (promoter on Form D)"
+            elif xml_info["related_people"]:
                 first_person = xml_info["related_people"][0]
                 if " (" in first_person:
                     contact_name, contact_title = first_person.split(" (", 1)

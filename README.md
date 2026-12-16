@@ -19,6 +19,8 @@ For every fresh candidate, the pipeline also searches older SEC Form D filings b
 - `existing_manager`: a strong identity match to an older fund, or an explicit Fund II
 - `needs_review`: incomplete searches, weak phone/address-only evidence, series/SPV structures, or ambiguous filings
 
+Funds that VC Lab files as "X, a Series of Decile Start Fund, LP" are each a new manager's own fund, not a deal vehicle. The pipeline names them after the fund, takes the GP from the people listed as promoter, and searches SEC history only for the fund and that GP, since VC Lab's own name, staff and address are on every fund it hosts. Decile SPV filings stay deal vehicles.
+
 The dashboard automatically focuses on `likely_new` firms when history-checked results are available. Each row retains the matched identity, explanation, earliest prior filing date, and a direct link to the older SEC filing.
 
 ## Run
