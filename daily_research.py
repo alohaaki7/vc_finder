@@ -24,10 +24,13 @@ For each lead:
    <brand>?" (treg): does it know the fund, and which sources does it cite?
 
 Spending is capped per call and per run (TREG_DAILY_BUDGET_USD). When the search
-cannot run (no TREG_TOKEN, empty balance, rejected token), a lead is recorded
-only if a record already says what its website is: an adviser registration, or a
-site given with a hand-added lead. Form D leads wait, because "No site" is only
-true after a search.
+cannot run (no TREG_TOKEN, empty balance, rejected token), a lead whose record
+says what its website is (an adviser registration, a site given with a hand-added
+lead) is recorded from that record. Any other lead gets a free check of the usual
+addresses (brand.com, brand.vc, brand.capital...): a site that names the fund or a
+partner is graded as usual, and otherwise the lead is recorded as "Not Googled yet"
+rather than "No site", because "No site" is only true after a search. Those leads
+go back in line and are Googled once paid search works again.
 """
 
 from __future__ import annotations
@@ -90,6 +93,13 @@ KEEP_UPPER = {"LLC", "LP", "VC", "II", "III", "IV", "GP", "US", "USA", "AI", "SF
 # A site with fewer words than this across its pages says nothing about the fund
 EMPTY_SITE_WORDS = 100
 NO_SITE, EMPTY_SITE, HAS_SITE, UNCONFIRMED_SITE = "No site", "Broken or empty", "Has a site", "Check by hand"
+# Paid search was down and no site answered at the usual addresses: not yet "No site"
+NOT_GOOGLED = "Not Googled yet"
+GUESSED_SITE_SOURCE = "Usual web address (free check)"
+# Free check when paid search is down: the addresses a new fund usually picks
+GUESS_TLDS = (".com", ".vc", ".capital", ".ventures", ".fund")
+MAX_GUESSES = 8
+GUESS_TIMEOUT = 8
 LEDGER_FIELDS = [
     "researched_on", "priority", "fund", "brand", "raised", "first_sale", "filed", "location", "people",
     "website", "website_source", "site_status", "grade", "missing", "builder", "site_flags",
@@ -288,14 +298,14 @@ def own_site(results: list[dict], words: list[str]) -> tuple[str, int]:
     return "", 0
 
 
-def site_confirms(url: str, brand: str, people: list[str]) -> bool:
+def site_confirms(url: str, brand: str, people: list[str], timeout: int = 20) -> bool:
     """The site names the fund (full brand) or a person from the SEC filing.
 
     A domain containing one brand word is not enough: "Olympus" also matches a
     medical-devices company and "Upside" a podcast.
     """
     try:
-        response = requests.get(url, timeout=20, headers={"User-Agent": grade_websites.USER_AGENT})
+        response = requests.get(url, timeout=timeout, headers={"User-Agent": grade_websites.USER_AGENT})
         text = re.sub(r"\s+", " ", response.text).lower()
     except requests.RequestException:
         return False
@@ -312,6 +322,35 @@ def site_confirms(url: str, brand: str, people: list[str]) -> bool:
     # "Fidexus Capital Equity Growth" ("Syntropy Capital" does not confirm "Syntropy Ventures")
     words = full_brand.split()
     return len(words) >= 2 and " ".join(words[:2]) in text
+
+
+def guess_sites(brand: str) -> list[str]:
+    """Addresses a fund called `brand` would usually own, most likely first.
+
+    'Mido Capital' -> mido.capital, midocapital.com, mido.vc, mido.com, ...
+    """
+    tokens = re.findall(r"[a-z0-9]+", brand.lower())
+    core = [t for t in tokens if t not in GENERIC_WORDS]
+    full, short = "".join(tokens), "".join(core)
+    urls = []
+    if short and len(short) >= 3:
+        firm_word = next((t for t in tokens if t in {"capital", "ventures", "fund"}), "")
+        if firm_word:
+            urls.append(f"https://{short}.{firm_word}/")
+    if len(full) >= 4:
+        urls += [f"https://{full}.com/", f"https://{full}.vc/"]
+    if short and len(short) >= 4 and short != full:
+        urls += [f"https://{short}{tld}/" for tld in GUESS_TLDS]
+        urls += [f"https://{short}vc.com/", f"https://{short}ventures.com/", f"https://{short}capital.com/"]
+    return list(dict.fromkeys(urls))[:MAX_GUESSES]
+
+
+def guessed_site(brand: str, people: list[str]) -> str:
+    """The first usual address whose page names the fund or a partner, or ""."""
+    for url in guess_sites(brand):
+        if site_confirms(url, brand, people, timeout=GUESS_TIMEOUT):
+            return url
+    return ""
 
 
 def firm_linkedin(links: str, words: list[str]) -> str:
@@ -409,7 +448,8 @@ def site_status(website: str, grade: dict) -> str:
     return HAS_SITE
 
 
-def research(priority: str, lead: dict, treg: Treg, ai_check: bool = False) -> dict | None:
+def research(priority: str, lead: dict, treg: Treg, ai_check: bool = False,
+             free_check: bool = True) -> dict | None:
     """Research one lead, or return None when nothing true can be said about its website.
 
     That is the case when the Google search could not run and no record (an adviser
@@ -427,8 +467,12 @@ def research(priority: str, lead: dict, treg: Treg, ai_check: bool = False) -> d
 
     results = treg.google(f'"{brand}" venture')
     searched = results is not None
+    guessed = ""
     if not searched and not lead.get("record_complete"):
-        return None
+        if not free_check:
+            return None
+        # Paid search is down: look at the usual addresses for free rather than stall the lead
+        guessed = guessed_site(brand, people)
     results = results or []
     website, rank = own_site(results, words)
     source = "Google" if website else ""
@@ -437,6 +481,8 @@ def research(priority: str, lead: dict, treg: Treg, ai_check: bool = False) -> d
         website, source = grade_websites.normalize_url(record_site), record_name
         rank = next((position for position, result in enumerate(results, 1)
                      if host_of(result.get("url") or result.get("link")) == host_of(website)), 0)
+    if not website and guessed:
+        website, source = guessed, GUESSED_SITE_SOURCE
     if not website and lead.get("adv_website"):
         website, source = lead["adv_website"], "SEC adviser record"
     if not website and people and treg.available:
@@ -457,7 +503,8 @@ def research(priority: str, lead: dict, treg: Treg, ai_check: bool = False) -> d
         if cited_own:
             website, source = f"https://{cited_own}/", "Google AI Overview source"
     unconfirmed = ""
-    if website and source not in {"SEC adviser record", record_name} and not site_confirms(website, brand, people):
+    confirmed_sources = {"SEC adviser record", record_name, GUESSED_SITE_SOURCE}
+    if website and source not in confirmed_sources and not site_confirms(website, brand, people):
         unconfirmed, website, source = website, "", ""
     if not website and not unconfirmed and record_site:
         website, source = record_site, record_name  # the record lists only a social profile
@@ -473,12 +520,18 @@ def research(priority: str, lead: dict, treg: Treg, ai_check: bool = False) -> d
         })
 
     status = UNCONFIRMED_SITE if unconfirmed else site_status(website, grade)
+    not_googled = not searched and not lead.get("record_complete")
+    if not_googled and status == NO_SITE and not website:
+        status = NOT_GOOGLED  # "No site" is only true after a search
     points = []
     if unconfirmed:
         points.append(f"Possible site {host_of(unconfirmed)} does not name the fund or its partners; check by hand.")
     elif not website:
         fact = lead.get("no_site_fact", "")
-        if not searched:
+        if not_googled:
+            points.append(f'No site at the usual addresses for "{brand}" (.com, .vc and similar). '
+                          "Not checked on Google yet; it will be once paid search is back.")
+        elif not searched:
             points.append(f"{fact}. Not checked on Google.")
         else:
             points.append(f'No website found for "{brand}".' + (f" {fact}." if fact else ""))
@@ -505,7 +558,7 @@ def research(priority: str, lead: dict, treg: Treg, ai_check: bool = False) -> d
     elif knows and citations and not cites_own:
         points.append(f"Google's AI describes the fund from {', '.join(sorted(set(citations))[:3])}, not its own site.")
 
-    if unconfirmed:
+    if unconfirmed or status == NOT_GOOGLED:
         offer = "Check by hand"
     elif status in {NO_SITE, EMPTY_SITE}:
         offer = "Website"
@@ -564,9 +617,11 @@ def main() -> int:
     import server  # prepared leads, with the same verdict rules as the dashboard
 
     ledger = load_ledger(args.ledger)
-    done = {row["lead_key"] for row in ledger}
+    # Leads checked only at the usual addresses go back in line for a Google search
+    retry = {row["lead_key"] for row in ledger if row.get("site_status") == NOT_GOOGLED}
+    done = {row["lead_key"] for row in ledger} - retry
     queue = build_queue(server.load_display_leads(), done, datetime.now(),
-                        {manager_key(row.get("brand") or row["fund"]) for row in ledger},
+                        {manager_key(row.get("brand") or row["fund"]) for row in ledger if row["lead_key"] not in retry},
                         adviser_leads(), inbox_leads(lead_inbox.load()))
     treg = Treg(os.environ.get("TREG_TOKEN", "").strip(), args.budget)
     print(f"{len(queue)} leads waiting; researching up to {args.limit} (treg budget ${args.budget:.2f}).")
@@ -575,20 +630,28 @@ def main() -> int:
     for priority, lead in queue:
         if len(new_rows) >= args.limit:
             break
-        row = research(priority, lead, treg, args.ai_overview)
+        retrying = lead_key(lead) in retry
+        if retrying and not treg.available:
+            continue  # already checked for free; waits for a Google search
+        row = research(priority, lead, treg, args.ai_overview, free_check=not retrying)
         if row is None:
             waiting += 1  # needs a Google search; stays in the queue
             continue
         new_rows.append(row)
         print(f"  {row['fund'][:45]:45} | {row['site_status']:15} | ${row['treg_cost_usd']}")
         time.sleep(0.5)
+    free = sum(1 for row in new_rows if row["searched"] == "no" and row["source"] == "SEC Form D")
+    if free:
+        print(f"{free} leads were checked at their usual web addresses only: {treg.why_unavailable}. "
+              "They will be Googled once paid search works again.")
     if waiting:
-        print(f"{waiting} leads need a Google search and were left in the queue: {treg.why_unavailable}.")
+        print(f"{waiting} leads checked earlier for free still wait for a Google search: {treg.why_unavailable}.")
 
     with open(args.ledger, "w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=LEDGER_FIELDS, extrasaction="ignore")
         writer.writeheader()
-        writer.writerows(new_rows + ledger)
+        redone = {row["lead_key"] for row in new_rows}
+        writer.writerows(new_rows + [row for row in ledger if row["lead_key"] not in redone])
     print(f"Researched {len(new_rows)} leads; treg spent ${treg.spent_micro / 1e6:.4f}.")
     return 0
 

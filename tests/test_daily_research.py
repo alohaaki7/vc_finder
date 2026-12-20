@@ -197,11 +197,47 @@ class ResearchTests(unittest.TestCase):
         self.assertIn("nearly empty: 6 words on 1 page(s)", row["pitch_points"])
         self.assertNotIn("Missing", row["pitch_points"])
 
-    def test_nothing_is_recorded_when_the_search_cannot_run(self):
+
+    def test_free_check_finds_the_site_at_a_usual_address_when_search_is_down(self):
         class DeadTreg(FakeTreg):
             def google(self, query):
                 return None
-        self.assertIsNone(daily_research.research("Raised $1-20M", lead("Atomus Fund I, L.P."), DeadTreg()))
+        grade = {"grade": "placeholder", "evidence": "coming soon page", "words": 12}
+        tried = []
+
+        def confirms(url, brand, people, timeout=20):
+            tried.append(url)
+            return url == "https://atomus.vc/"
+        with patch.object(daily_research, "site_confirms", side_effect=confirms), \
+                patch.object(daily_research.grade_websites, "grade_site", return_value=grade):
+            row = daily_research.research("Raised $1-20M", lead("Atomus Fund I, L.P."), DeadTreg())
+        self.assertEqual((row["website"], row["searched"]), ("https://atomus.vc/", "no"))
+        self.assertEqual(row["website_source"], daily_research.GUESSED_SITE_SOURCE)
+        self.assertEqual((row["site_status"], row["offer"]), ("Broken or empty", "Website"))
+        self.assertEqual(tried, ["https://atomus.com/", "https://atomus.vc/"])
+
+    def test_no_site_at_usual_addresses_is_not_googled_yet_not_no_site(self):
+        class DeadTreg(FakeTreg):
+            def google(self, query):
+                return None
+        with patch.object(daily_research, "site_confirms", return_value=False):
+            row = daily_research.research("New first fund", lead("Mido Capital Fund I, LP"), DeadTreg())
+        self.assertEqual((row["site_status"], row["offer"], row["searched"]), ("Not Googled yet", "Check by hand", "no"))
+        self.assertIn("Not checked on Google yet", row["pitch_points"])
+
+    def test_retry_without_search_records_nothing(self):
+        class DeadTreg(FakeTreg):
+            def google(self, query):
+                return None
+        self.assertIsNone(daily_research.research("Raised $1-20M", lead("Atomus Fund I, L.P."), DeadTreg(),
+                                                  free_check=False))
+
+    def test_usual_addresses_for_a_brand(self):
+        self.assertEqual(daily_research.guess_sites("Mido Capital")[:4], [
+            "https://mido.capital/", "https://midocapital.com/", "https://midocapital.vc/", "https://mido.com/"])
+        self.assertEqual(daily_research.guess_sites("Atomus")[:2], ["https://atomus.com/", "https://atomus.vc/"])
+        self.assertLessEqual(len(daily_research.guess_sites("Valyria Capital Partners")), daily_research.MAX_GUESSES)
+        self.assertEqual(daily_research.guess_sites("VC"), [])
 
     def adviser_lead(self, site=""):
         return {"name": "Field Ventures M, LP", "brand": "Field Ventures", "source": "SEC adviser registration",

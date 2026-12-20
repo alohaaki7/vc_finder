@@ -126,6 +126,7 @@
       <button data-status="Broken or empty">Broken or empty</button>
       <button data-status="Has a site">Has a site</button>
       <button data-status="Check by hand">Check by hand</button>
+      <button data-status="Not Googled yet">Not Googled yet</button>
     </div>
   </div>
   <div class="selects">
@@ -156,6 +157,7 @@
     'No site': ['site-none', 'No site', 0],
     'Broken or empty': ['site-empty', 'Site broken or empty', 1],
     'Check by hand': ['', 'Site not confirmed', 2],
+    'Not Googled yet': ['', 'No site at usual addresses; not Googled yet', 2],
     'Has a site': ['site-there', 'Has a site: look yourself', 3],
   };
   // The studio's circle mark shows the site: empty for none, half for broken or empty, full for a real site
@@ -164,6 +166,7 @@
     'Broken or empty': '<circle cx="6" cy="6" r="5" fill="none" stroke="currentColor"/><path d="M1 6a5 5 0 0 0 10 0z" fill="currentColor"/>',
     'Has a site': '<circle cx="6" cy="6" r="5" fill="currentColor" stroke="currentColor"/>',
     'Check by hand': '<circle cx="6" cy="6" r="5" fill="none" stroke="currentColor" stroke-dasharray="2 2"/>',
+    'Not Googled yet': '<circle cx="6" cy="6" r="5" fill="none" stroke="currentColor" stroke-dasharray="2 2"/>',
   };
   const siteMark = status => MARK[status] ? `<svg viewBox="0 0 12 12" aria-hidden="true">${MARK[status]}</svg>` : '';
   const established = r => /established_signal/.test(r.site_flags || '');
