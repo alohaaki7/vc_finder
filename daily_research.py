@@ -43,6 +43,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
+import adv_filing
 import grade_websites
 import lead_inbox
 
@@ -254,6 +255,31 @@ def adviser_leads(path: str = ADV_FILE, reviews_path: str = ADV_REVIEWS_FILE) ->
     return leads
 
 
+def with_filing(lead: dict, user_agent: str = "") -> dict:
+    """Add what the firm's own Form ADV says: every website it lists, and who runs it.
+
+    The adviser feed carries only the first address, often LinkedIn, so on its own it
+    makes firms that have a website look as if they had none.
+    """
+    if not lead.get("crd"):
+        return lead
+    agent = user_agent or os.environ.get("VC_FINDER_SEC_USER_AGENT", "").strip() or "vc-finder research"
+    try:
+        filing = adv_filing.read_filing(lead["crd"], agent)
+    except Exception as error:  # some firms have no PDF; the feed's facts still stand
+        print(f"  could not read the Form ADV of {lead.get('name', '')[:40]}: {str(error)[:80]}")
+        return lead
+    lead = {**lead, "filing_read": True}
+    if filing["sites"]:
+        lead["record_site"] = filing["sites"][0]
+    elif filing["social"]:
+        lead["record_site"] = filing["social"][0]
+    linkedin = next((url for url in filing["social"] if "linkedin.com" in url.lower()), "")
+    lead["linkedin"] = lead.get("linkedin") or linkedin
+    lead["sec_people"] = lead.get("sec_people") or "; ".join(adv_filing.contact_names(filing["people"]))
+    return lead
+
+
 def inbox_leads(rows: list[dict]) -> list[dict]:
     """Hand-added, X-found and Fund Momentum funds from MANUAL_LEADS.csv, shaped like Form D leads."""
     leads = []
@@ -413,6 +439,7 @@ def research(priority: str, lead: dict, treg: Treg, ai_check: bool = False) -> d
     registration, a site given with the lead) says what the website is.
     """
     spent_before = treg.spent_micro
+    lead = with_filing(lead)
     fund = lead.get("name") or lead.get("firm_name", "")
     brand = lead.get("brand") or brand_of(fund)
     words = brand_words(brand)
@@ -478,11 +505,18 @@ def research(priority: str, lead: dict, treg: Treg, ai_check: bool = False) -> d
         else:
             points.append(f'No website found for "{brand}".' + (f" {fact}." if fact else ""))
     elif grade.get("grade") == "social_only":
-        where = f"on its {record_name}" if source == record_name and record_name else "found"
-        points.append(f"The only site {where} is a {host_of(website)} profile."
+        if lead.get("filing_read"):
+            fact = f"The only address on its SEC filing is a {host_of(website)} profile."
+        elif lead.get("crd"):
+            fact = f"The SEC feed shows a {host_of(website)} profile; the filing may list a website too."
+        else:
+            fact = f"The only site found is a {host_of(website)} profile."
+        points.append(fact
                       + ("" if searched else " Not checked on Google."))
     elif grade.get("grade") in {"broken", "placeholder"}:
         points.append(f"Website is {grade['grade']}: {grade.get('evidence', '')}")
+        if lead.get("crd"):
+            points.append("SEC filings are often out of date, so look for a newer address before writing.")
     elif status == EMPTY_SITE:
         points.append(f"Website is nearly empty: {grade['words']} words on {grade.get('pages_checked', 1)} page(s).")
     established = next((flag.split(": ", 1)[1] for flag in str(grade.get("flags") or "").split("; ")

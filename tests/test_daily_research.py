@@ -223,7 +223,7 @@ class ResearchTests(unittest.TestCase):
         row = daily_research.research("New VC adviser", lead_row, FakeTreg(google=[]))
         self.assertEqual((row["site_status"], row["searched"]), ("No site", "yes"))
         self.assertEqual(row["linkedin"], "https://www.linkedin.com/company/field-ventures")
-        self.assertIn("The only site on its SEC adviser record is a linkedin.com profile.", row["pitch_points"])
+        self.assertIn("The only site found is a linkedin.com profile.", row["pitch_points"])
 
     def test_reported_site_beats_a_search_guess_and_carries_contacts(self):
         treg = FakeTreg(google=[{"url": "https://fieldnotes.com/"}, {"url": "https://field.vc/team"}])

@@ -53,3 +53,10 @@ python pipeline.py --type fund2 --days 90 --output ALL_VC_LEADS.csv
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+## Reading the SEC filing itself
+
+The daily adviser feed shows only the first web address a firm lists, often its LinkedIn page.
+`adv_filing.py` reads the firm's own Form ADV (free, public) and returns every address plus the
+owners and executives. `daily_research.py` uses it for each adviser lead. It needs `pdftotext`
+(`poppler-utils`); without it, or when a firm has no PDF, the lead keeps what the feed says.
