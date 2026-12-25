@@ -1,11 +1,11 @@
 {
-  "total_firms_scanned": 24222,
-  "signals_written": 7068,
-  "feed_date": "2026-12-24",
-  "source_url": "https://reports.adviserinfo.sec.gov/reports/CompilationReports/IA_FIRM_SEC_Feed_12_24_2026.xml.gz",
+  "total_firms_scanned": 24225,
+  "signals_written": 7075,
+  "feed_date": "2026-12-25",
+  "source_url": "https://reports.adviserinfo.sec.gov/reports/CompilationReports/IA_FIRM_SEC_Feed_12_25_2026.xml.gz",
   "counts": {
-    "explicit_venture_exemption": 2358,
+    "explicit_venture_exemption": 2361,
     "possible_venture_manager": 333,
-    "strategy_unresolved": 4377
+    "strategy_unresolved": 4381
   }
 }
