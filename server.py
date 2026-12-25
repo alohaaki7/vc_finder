@@ -323,6 +323,21 @@ def adv_data():
         return jsonify({'error': str(error)}), 500
 
 
+@app.route('/startups')
+def startups_page():
+    return send_from_directory(TEMPLATE_DIR, 'startups.html')
+
+
+@app.route('/api/startups')
+def startups_data():
+    """Companies that just raised money, from startup_leads.py."""
+    path = os.path.join(SCRIPT_DIR, 'STARTUP_LEADS.csv')
+    if not os.path.exists(path):
+        return jsonify({'rows': []})
+    with open(path, encoding='utf-8', newline='') as f:
+        return jsonify({'rows': list(csv.DictReader(f))})
+
+
 @app.route("/api/backlog", methods=["GET"])
 def get_research_backlog():
     """Build the VC universe from the latest SEC master data and return it."""

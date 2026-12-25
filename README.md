@@ -54,6 +54,12 @@ python pipeline.py --type fund2 --days 90 --output ALL_VC_LEADS.csv
 python -m unittest discover -s tests -v
 ```
 
+## Startups that just raised money
+
+`startup_leads.py` reads each new Form D, drops funds, property and banks, looks for the company's website from its name and records faults a script can see: a page that isn't live, an almost empty page, template links, filler text, missing search basics. Results are in `STARTUP_LEADS.csv` and on `/startups`. The "Startup leads" workflow runs it every weekday with free public data and no API key.
+
+A website is `confirmed` when the page names a person or the city from the filing. `name` means only the company name matched, so check it before writing. Design still needs a person's eye.
+
 ## Reading the SEC filing itself
 
 The daily adviser feed shows only the first web address a firm lists, often its LinkedIn page.
