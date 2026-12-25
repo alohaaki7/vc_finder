@@ -56,9 +56,17 @@ python -m unittest discover -s tests -v
 
 ## Startups that just raised money
 
-`startup_leads.py` reads each new Form D, drops funds, property and banks, looks for the company's website from its name and records faults a script can see: a page that isn't live, an almost empty page, template links, filler text, missing search basics. Results are in `STARTUP_LEADS.csv` and on `/startups`. The "Startup leads" workflow runs it every weekday with free public data and no API key.
+`startup_leads.py` reads each new Form D, drops funds, property and banks, looks for the company's website from its name and records faults a script can see: a page that isn't live, an almost empty page, template links, missing search basics. Results are in `STARTUP_LEADS.csv` and on `/startups`. The "Startup leads" workflow runs it every weekday with free public data and no API key.
 
 A website is `confirmed` when the page names a person or the city from the filing. `name` means only the company name matched, so check it before writing. Design still needs a person's eye.
+
+## VC firms worldwide, and solo GPs
+
+`vc_leads.py` takes every venture adviser in the daily SEC feed, in any country and of any size, reads the firm's own filing for its web addresses, owners and fund sizes, then opens the website and records what a visitor would hit: an expired or broken address, an "under construction" page, template contact details, social icons that open the site builder's pages, an email link with a typo. When the listed address fails it looks for a newer one before calling the site broken. Results are in `VC_LEADS.csv` and on `/vcs`.
+
+A firm is marked as a solo GP when its filing names one person in charge, apart from a compliance or finance officer. First funds from a single new manager are added from `ALL_VC_LEADS.csv`, because they often file for a fund before they register as an adviser.
+
+The "VC firms" workflow runs daily: new firms first, then the ones checked longest ago. It uses free public data, needs no API key and contacts nobody. "No website found" means the filing lists none and the likely addresses are empty, so ask rather than state it.
 
 ## Reading the SEC filing itself
 

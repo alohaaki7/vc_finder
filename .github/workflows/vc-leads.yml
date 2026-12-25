@@ -1,0 +1,57 @@
+name: VC firms
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: Firms to check
+        required: false
+        default: "500"
+        type: string
+  schedule:
+    # After the adviser (11:43 UTC), SEC (12:17 UTC) and research (13:47 UTC) runs
+    - cron: "27 15 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vc-leads
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt playwright
+          playwright install --with-deps chromium
+          # pdftotext reads the SEC filings
+          command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils)
+      - name: Check venture firms
+        env:
+          VC_FINDER_SEC_USER_AGENT: ${{ secrets.VC_FINDER_SEC_USER_AGENT }}
+          LIMIT: ${{ inputs.limit || '500' }}
+        run: python vc_leads.py --limit "$LIMIT"
+      - name: Commit leads
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git add VC_LEADS.csv
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh VC firms"
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push && exit 0
+            sleep $((attempt * 10))
+          done
+          exit 1

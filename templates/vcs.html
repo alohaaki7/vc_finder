@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VC firms to pitch · Alamat</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Instrument+Serif&display=swap" rel="stylesheet">
+<style>
+/* Alamat studio look: paper, ink and slate, hairline rules, DM Sans with Instrument Serif titles */
+:root{color-scheme:light;--bg:#f5f4f0;--panel:#fbfaf7;--raised:#ecebe5;--line:#dcd8d1;--line-strong:#c4bfb7;--ink:#141414;--ink-2:#4a4844;--muted:#6b6862;--accent:#344c58;--ease:cubic-bezier(0.22,1,0.36,1)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1180px;margin:auto;padding:24px 32px 48px}
+a{color:var(--accent)}
+h1{font-family:'Instrument Serif',Georgia,serif;font-weight:400;font-size:clamp(40px,6vw,64px);line-height:1.02;letter-spacing:-0.02em;margin:48px 0 12px}
+h2{font-family:'Instrument Serif',Georgia,serif;font-weight:400;font-size:28px;line-height:1.1;letter-spacing:-0.01em;margin:4px 0 4px}
+p{margin:8px 0;color:var(--ink-2)}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:center;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.top nav{display:flex;gap:20px}
+.top nav a{color:var(--ink);text-decoration:none;font-size:14px;min-height:40px;display:flex;align-items:center;border-bottom:1px solid transparent}
+.top nav a:hover{border-bottom-color:var(--ink)}
+.logo{display:inline-flex;align-items:center;gap:8px;color:var(--accent);text-decoration:none}
+.logo svg{width:30px;height:26px;fill:none;stroke:currentColor;stroke-width:14}
+.logo span{font-size:22px;font-weight:600;letter-spacing:-0.02em;line-height:1}
+.lede{max-width:36rem;font-size:17px}
+.controls{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0}
+label{display:grid;gap:6px;font-size:13px;color:var(--muted);flex:1;min-width:170px}
+input,select,button,.action{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;min-height:44px;padding:10px 12px;transition:color 160ms var(--ease),background-color 160ms var(--ease),border-color 160ms var(--ease)}
+button,.action{cursor:pointer;font-weight:500}
+button:hover,.action:hover,select:hover,input:hover{border-color:var(--line-strong)}
+input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.summary{padding:12px 0;border-block:1px solid var(--line);margin-bottom:24px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
+.card{border-top:1px solid var(--line);padding:24px 0 32px;overflow-wrap:anywhere}
+.badge{display:inline-block;color:var(--ink-2);font-size:12px;font-weight:500;border:1px solid var(--line);background:var(--panel);padding:2px 8px;border-radius:4px;margin:0 8px 12px 0}
+.badge.flag{color:var(--accent);border-color:rgba(52,76,88,.28)}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
+.facts span{display:block;color:var(--muted);font-size:13px}
+.facts strong{font-size:14px;font-weight:500;font-variant-numeric:tabular-nums}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.action{font-size:14px;text-decoration:none;display:inline-flex;align-items:center}
+.note{font-size:14px;color:var(--ink-2)}
+.review{border-left:2px solid var(--accent);padding-left:12px;margin-top:16px}
+.review strong{font-weight:500}
+.pager{display:flex;justify-content:center;gap:16px;align-items:center;margin:24px;font-variant-numeric:tabular-nums;color:var(--muted)}
+details{margin-top:16px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--muted)}summary:hover{color:var(--ink)}
+.error{color:#b42318} [hidden]{display:none!important}
+@media(max-width:650px){main{padding:16px 16px 32px}h1{margin-top:32px}.grid{grid-template-columns:1fr}.top{align-items:center;font-size:13px}label{min-width:calc(50% - 12px)}label:first-child{flex-basis:100%}.action{flex:1 1 45%;justify-content:center}.facts{gap:12px}}
+.mobile-filter-toggle{display:none}
+input,select{width:100%;min-width:0}
+.card,.facts>div{min-width:0}
+@media(max-width:650px){
+ body{font-size:15px;-webkit-text-size-adjust:100%}
+ main{padding:16px 12px calc(24px + env(safe-area-inset-bottom))}
+ .top{align-items:center;gap:12px}
+ h1{font-size:40px;line-height:1.04;letter-spacing:-.02em;margin:32px 0 8px}
+ #source{font-size:12px;line-height:1.5}
+ .mobile-filter-toggle{display:block;width:100%;text-align:left;margin:16px 0 0;min-height:48px}
+ .controls{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:12px 0 16px}
+ .controls label{min-width:0;font-size:13px}
+ .controls input,.controls select{font-size:16px;min-height:48px}
+ .controls.filters-collapsed label:not(:first-child){display:none}
+ .summary{font-size:12px;line-height:1.6;padding:10px 0;margin-bottom:14px}
+ .grid{gap:0}.card{padding:24px 0}
+ .card h2{font-size:26px;line-height:1.1;letter-spacing:-.01em}
+ .badge{font-size:12px;margin-bottom:12px}
+ .facts{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 12px}
+ .facts strong{font-size:14px;line-height:1.45}.facts span{font-size:12px;margin-bottom:4px}
+ .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0}
+ .actions .action{font-size:14px;line-height:1.35;min-height:48px;padding:10px 8px;text-align:center;overflow-wrap:normal}
+ .actions .action:last-child:nth-child(odd){grid-column:1/-1}
+ .review{font-size:13px}.note{font-size:13px;line-height:1.55}
+ .pager{margin:20px 0;gap:10px}.pager button{flex:1;min-height:48px}.pager span{font-size:13px;white-space:nowrap}
+ button:disabled{opacity:.45;cursor:default}
+ summary{display:flex;align-items:center;min-height:48px}
+}
+@media(max-width:650px){nav{gap:10px!important;flex-wrap:nowrap}nav a{font-size:13px!important;white-space:nowrap}.logo span{font-size:18px}.logo svg{width:24px}.logo{gap:6px}}
+@media(min-width:651px){.controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.controls label{min-width:0}}
+</style></head><body><main>
+<div class="top"><a class="logo" href="/" aria-label="Alamat lead finder"><svg viewBox="54 82 394 336" aria-hidden="true"><circle cx="248.75" cy="249.75" r="161.5"></circle><line x1="60" y1="249.5" x2="442" y2="249.5"></line></svg><span>alamat</span></a><nav><a href="/">SEC list</a><a href="/research">Leads to work</a><a href="/startups">Startups</a><a href="/adv">Advisers</a></nav></div>
+<h1>VC firms to pitch</h1><p class="lede">Every venture firm that files with the SEC, in any country and of any size, with what a script found on its website. Solo GPs are marked.</p>
+<p id="source">Loading firms…</p>
+<button class="mobile-filter-toggle" id="filter-toggle" aria-expanded="false" aria-controls="filters">Show filters</button>
+<div class="controls filters-collapsed" id="filters">
+<label>Search<input id="search" type="search" placeholder="Name, person, city…"></label>
+<label>Who runs it<select id="solo"><option value="all">Any team</option><option value="yes">Solo GPs</option></select></label>
+<label>Website<select id="status"><option value="weak">Needs work or missing</option><option value="Not working">Not working</option><option value="Not live yet">Not live yet</option><option value="No website found">No website found</option><option value="Nearly empty">Nearly empty</option><option value="Has faults">Has faults</option><option value="Check by eye">Check by eye</option><option value="Works">Works</option><option value="all">All</option></select></label>
+<label>Registered<select id="age"><option value="100">Last 3 months</option><option value="370" selected>Last 12 months</option><option value="1100">Last 3 years</option><option value="99999">Any time</option></select></label>
+<label>Where<select id="where"><option value="all">Any country</option><option value="us">United States</option><option value="other">Outside the US</option></select></label>
+<label>Fund size<select id="size"><option value="all">Any size</option><option value="small">Under $20M</option><option value="mid">$20M to $300M</option><option value="big">Over $300M</option></select></label>
+<label>Order<select id="order"><option value="best">Best leads first</option><option value="new">Newest first</option><option value="fault">Worst website first</option><option value="big">Largest first</option></select></label>
+</div>
+<p class="summary" id="count" aria-live="polite"></p><div id="cards" class="grid"></div>
+<div class="pager"><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></div>
+<p class="note">The best leads have a clear website problem, new money, a fund between $5M and $300M and a named person you can reach. People, phone numbers and fund sizes come from each firm’s SEC filing. “Solo GP” means the filing names one person in charge, so check it before you say it. “No website found” means the filing lists none and the likely addresses are empty, so ask rather than state it. A script can’t judge design: “Works” only means it found no clear fault, and a bare page can be a choice.</p>
+</main><script>
+const el=id=>document.getElementById(id);let rows=[],filtered=[],page=0;const size=24;
+const ORDER=['Not working','Not live yet','No website found','Nearly empty','Has faults','Check by eye','Works'];
+const WEAK=new Set(ORDER.slice(0,5));
+const esc=v=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function link(url,label){try{const u=new URL(url);if(!['https:','http:'].includes(u.protocol))return '';return `<a class="action" target="_blank" rel="noopener noreferrer" href="${esc(u.href)}">${esc(label)}</a>`}catch{return ''}}
+const search=q=>'https://www.google.com/search?q='+encodeURIComponent(q);
+const money=v=>{const n=Number(v)||0;return !n?'Not listed':n>=1e9?`$${(n/1e9).toFixed(1)}B`:n>=1e6?`$${(n/1e6).toFixed(n<1e7?1:0)}M`:`$${Math.round(n/1e3)}K`};
+const KEEP=new Set(['VC','LP','LLP','LLC','GP','II','III','IV','AI','US','USA','UK','HK','NYC']);
+const nice=v=>v!==v.toUpperCase()?v:v.toLowerCase().replace(/[^\s\-./(]+/g,w=>KEEP.has(w.toUpperCase().replace(/\W/g,''))?w.toUpperCase():w[0].toUpperCase()+w.slice(1));
+const brand=v=>nice(v).replace(/,?\s+(LLC|L\.L\.C\.|LP|L\.P\.|LLP|Ltd\.?|Limited|Inc\.?)$/i,'').replace(/\s+(Management|Manager|Advisors|Advisers|Adviser|GP)$/i,'')||nice(v);
+el('filter-toggle').onclick=function(){const shut=el('filters').classList.toggle('filters-collapsed');this.setAttribute('aria-expanded',String(!shut));this.textContent=shut?'Show filters':'Hide filters'};
+const COMPARE={best:(a,b)=>b.score-a.score||b.registered.localeCompare(a.registered),new:(a,b)=>b.registered.localeCompare(a.registered),fault:(a,b)=>ORDER.indexOf(a.status)-ORDER.indexOf(b.status)||b.registered.localeCompare(a.registered),big:(a,b)=>(+b.fund_size||0)-(+a.fund_size||0)};
+function apply(){page=0;const q=el('search').value.toLowerCase().trim(),status=el('status').value,solo=el('solo').value,where=el('where').value,size=el('size').value,age=Number(el('age').value),now=Date.now();
+filtered=rows.filter(r=>{const n=+r.fund_size||0,us=r.country==='United States';return (!q||[r.firm,r.people,r.city,r.state,r.country].join(' ').toLowerCase().includes(q))&&(status==='all'||(status==='weak'?WEAK.has(r.status):r.status===status))&&(solo==='all'||r.solo_gp==='yes')&&(where==='all'||(where==='us')===us)&&(size==='all'||(n>0&&(size==='small'?n<2e7:size==='mid'?n>=2e7&&n<=3e8:n>3e8)))&&(age>9999||(now-Date.parse(r.registered))/864e5<=age)});
+filtered.sort(COMPARE[el('order').value]);render()}
+function card(r){const who=(r.people||'').split(', ')[0],name=brand(r.firm),first=r.source!=='Adviser filing';
+return `<article class="card"><span class="badge flag">${esc(r.status)}</span>${r.solo_gp==='yes'?'<span class="badge">Solo GP</span>':''}${first?'<span class="badge">First fund, not registered yet</span>':''}<h2>${esc(name)}</h2><p class="note">${esc([nice(r.city),r.state,r.country==='United States'?'':r.country].filter(Boolean).join(', '))}</p>${r.faults?`<p>${esc(r.faults)}.</p>`:''}<div class="facts"><div><span>${first?'Raised so far':'Fund size'}</span><strong>${money(r.fund_size)}</strong></div><div><span>${first?'Filed':'Registered'}</span><strong>${esc(r.registered||'Not listed')}</strong></div><div><span>People on the filing</span><strong>${esc(r.people||'Not listed')}</strong></div><div><span>Contact</span><strong>${esc([r.email,r.phone].filter(Boolean).join(' · ')||'Not listed')}</strong></div></div>${r.website&&r.website_match==='name'?'<p class="note">Website matched on the name only. Check it’s the same firm.</p>':''}<div class="actions">${link(r.website,'Open website')}${link(search(`"${name}" ${who}`),r.website?'Search the firm':'Find the website')}${who?link(search(`site:linkedin.com/in "${who}" "${name}"`),'Find '+who):''}${link(r.sec_filing,'SEC filing')}</div></article>`}
+function render(){const pages=Math.max(1,Math.ceil(filtered.length/size));el('count').textContent=`${filtered.length.toLocaleString()} firms match · ${rows.length.toLocaleString()} kept`;el('page').textContent=`${page+1} / ${pages}`;el('prev').disabled=page===0;el('next').disabled=page+1>=pages;
+el('cards').innerHTML=filtered.slice(page*size,(page+1)*size).map(card).join('')||'<p>No matches. Try another website status or a longer period.</p>'}
+['search','solo','status','age','where','size','order'].forEach(id=>el(id).addEventListener(id==='search'?'input':'change',apply));
+el('prev').onclick=()=>{page--;render();scrollTo(0,0)};el('next').onclick=()=>{page++;render();scrollTo(0,0)};
+fetch('/api/vcs').then(r=>{if(!r.ok)throw Error('Could not load the firms. Refresh the page to retry.');return r.json()}).then(data=>{rows=data.rows;if(new URLSearchParams(location.search).get('solo'))el('solo').value='yes';el('source').textContent=rows.length?`Newest firm: ${rows.map(r=>r.registered).sort().at(-1)} · checked every day · best leads first`:'No firms yet. The search runs every day.';apply()}).catch(e=>{el('source').textContent=e.message;el('source').className='error'});
+</script></body></html>

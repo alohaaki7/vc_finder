@@ -338,6 +338,28 @@ def startups_data():
         return jsonify({'rows': list(csv.DictReader(f))})
 
 
+@app.route('/vcs')
+def vcs_page():
+    return send_from_directory(TEMPLATE_DIR, 'vcs.html')
+
+
+@app.route('/api/vcs')
+def vcs_data():
+    """Venture firms worldwide with a website check, from vc_leads.py."""
+    path = os.path.join(SCRIPT_DIR, 'VC_LEADS.csv')
+    if not os.path.exists(path):
+        return jsonify({'rows': []})
+    hidden = ('id', 'filing_sites', 'filing_date', 'checked_on', 'skip')
+    with open(path, encoding='utf-8', newline='') as f:
+        rows = [{key: value for key, value in row.items() if key not in hidden} for row in csv.DictReader(f) if not row['skip']]
+    response = jsonify({'rows': rows})
+    if 'gzip' in request.headers.get('Accept-Encoding', ''):
+        response.set_data(gzip.compress(response.get_data()))
+        response.headers['Content-Encoding'] = 'gzip'
+        response.headers['Vary'] = 'Accept-Encoding'
+    return response
+
+
 @app.route("/api/backlog", methods=["GET"])
 def get_research_backlog():
     """Build the VC universe from the latest SEC master data and return it."""

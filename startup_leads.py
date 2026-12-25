@@ -207,8 +207,6 @@ def judge_page(status: int, source: str) -> tuple[str, list[str]]:
              for year in re.findall(r"20\d\d", notice)]
     if years and max(years) <= date.today().year - 3:
         faults.append(f"The footer says {max(years)}")
-    if "lorem ipsum" in text.lower():
-        faults.append("Placeholder text (“lorem ipsum”) is in the page")
     search = []
     if not re.search(r"<meta[^>]+name=[\"']?description[\"']?[^>]+content=[\"'][^\"']{20,}|<meta[^>]+content=[\"'][^\"']{20,}[\"'][^>]+name=[\"']?description", source, re.I):
         search.append("search description")
