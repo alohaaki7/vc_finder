@@ -21,6 +21,8 @@ class VcNewsTests(unittest.TestCase):
             "Former Lux Capital partner Deena Shakir targets $100M for debut AI fund Consequential Ventures": ("Consequential Ventures", "Deena Shakir"),
             "Deena Shakir leaves Lux Capital to launch Consequential Ventures, targeting a $100M fund": ("Consequential Ventures", "Deena Shakir"),
             "Venture capitalist Swapna Gupta is leaving Avaana Capital to launch her own fund": ("Swapna Gupta’s new fund", "Swapna Gupta"),
+            "Venture Veteran Yvonne Bajela Launches Evertrue Capital With $17M First Fund": ("Evertrue Capital", ""),
+            "Singapore-based NeoSci Ventures closes SGD 70M first tranche of debut biotech fund": ("NeoSci Ventures", ""),
         }
         for title, expected in cases.items():
             row = story(title)
@@ -30,6 +32,7 @@ class VcNewsTests(unittest.TestCase):
         self.assertIsNone(story("Porsche Ventures completes first close of Fund II to back startups"))
         self.assertIsNone(story("Dawn Capital scraps plans for its next venture fund"))
         self.assertIsNone(story("New venture capital and private equity funds, 2026"))
+        self.assertIsNone(story("Singapore Venture Capital Firm Targets US$100 Million First Fund"))
         self.assertIsNone(story("Iliad Partners closes debut VC fund", when="2026-01-05"))
         self.assertIsNone(story("Iliad Partners closes debut VC fund", when=""))
 
@@ -56,6 +59,13 @@ class VcNewsTests(unittest.TestCase):
             found = vc_leads.news_rows([])
         self.assertEqual((found[0]["fund_size"], found[0]["source"]), ("33400000", "News"))
         self.assertIn("iliad-partners.com", vc_leads.vc_domains("Iliad Partners"))
+        page = "<title>Evertrue</title><body>At Evertrue Capital, we back founders first.</body>"
+        self.assertEqual(vc_leads.match_vc({**found[0], "firm": "Evertrue Capital"}, "evertrue.capital", page), "name")
+
+
+    def test_only_dollar_amounts_become_a_size(self):
+        for amount, expected in {"US$100 Million": 100_000_000, "$17m": 17_000_000, "USD 33.4mn": 33_400_000, "S$70 million": 0, "€40m": 0}.items():
+            self.assertEqual(vc_leads.news_dollars(amount), expected, amount)
 
 
 class FreeSearchTests(unittest.TestCase):

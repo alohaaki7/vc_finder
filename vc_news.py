@@ -40,7 +40,7 @@ SEARCHES = [
 ]
 
 VENTURE = re.compile(r"\b(ventures?|vcs?|startups?|start-ups?|founders|seed|solo[- ]gp)\b", re.I)
-IS_NEW = re.compile(r"\b(debut|maiden|inaugural|first[- ]time|first (?:\w+ ){0,3}(?:fund|clos\w+)|fund i\b|solo[- ]gp|goes solo|solo firm|"
+IS_NEW = re.compile(r"\b(debut|(?:leaves|leaving|left) .{3,60} to (?:launch|start)|maiden|inaugural|first[- ]time|first (?:\w+ ){0,3}(?:fund|clos\w+)|fund i\b|solo[- ]gp|goes solo|solo firm|"
                     r"own (?:venture |vc )?(?:fund|firm)|new (?:venture|vc|solo)\b[\w ]{0,20}(?:firm|fund)|launch\w* .{0,60}(?:fund|firm)|(?:fund|firm).{0,40} launched)", re.I)
 LATER_FUND = re.compile(r"\b(?:fund (?:ii|iii|iv|v|vi|[2-9])\b|(?:second|third|fourth|fifth) fund|fund two|fund three)", re.I)
 BAD_NEWS = re.compile(r"\b(scraps?|lawsuit|sues?|fraud|charged|bankrupt\w*|wind(?:s|ing)? down|shuts?|private credit|real estate|hedge fund|buyout)\b", re.I)
@@ -54,7 +54,10 @@ PERSON = re.compile(r"(?:^|[.:]\s|\b(?:partner|GP|CEO|founder|investor|capitalis
                     r"(?:is\s+)?(?:leaves|leaving|launch\w*|goes solo|targets|raises|closes|starts|sets up)\b")
 NOT_A_NAME = {"venture", "new", "the", "first", "solo", "european", "early", "private", "a", "an", "all", "three", "two", "how", "micro",
               "from", "to", "in", "at", "with", "meet", "why", "exclusive", "former", "global", "emerging", "independent", "german", "british", "french", "indian", "italian", "corporate"}
-AMOUNT = re.compile(r"(?:US\$|\$|€|£|USD ?|EUR ?)\s?\d[\d.,]*\s?(?:million|billion|mn|bn|m|b|k)?\b", re.I)
+HEADLINE_VERBS = "Launches|Launch|Closes|Raises|Secures|Unveils|Announces|Marks|Leaves|Joins|Targets|Starts|Backs|Debuts"
+GENERIC = {"venture", "ventures", "capital", "partners", "vc", "fund", "singapore", "india", "london", "europe", "africa", "asia", "dubai", "uk",
+           "saudi", "arabia", "gulf", "turkey", "brazil", "mexico", "american", "asian", "african", "indian", "global"}
+AMOUNT = re.compile(r"(?:US\$|\bS\$|A\$|\$|€|£|USD ?|EUR ?|SGD ?|AED ?|Rs\.? ?|₹)\s?\d[\d.,]*\s?(?:million|billion|crore|mn|bn|m|b|k)?\b", re.I)
 
 
 def clean(text: str) -> str:
@@ -76,10 +79,12 @@ def published_on(raw: str, today: date) -> date | None:
 
 
 def tidy_firm(name: str) -> str:
-    words = re.sub(r"^.*[’']s ", "", name).split()
+    name = re.sub(r"^.*[’']s |^.*-based |^.*\bSeries [A-F] ", "", name)
+    name = re.sub(rf"^.*\b(?:{HEADLINE_VERBS}) ", "", name)  # "Bajela Launches Evertrue Capital"
+    words = name.split()
     while words and words[0].lower().strip("’'") in NOT_A_NAME:
         words.pop(0)
-    return " ".join(words)
+    return "" if all(word.lower() in GENERIC for word in words) else " ".join(words)
 
 
 def firm_in(title: str, snippet: str) -> str:

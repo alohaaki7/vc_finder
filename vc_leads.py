@@ -104,9 +104,11 @@ def match_vc(lead: dict, domain: str, source: str) -> str:
                   or any(len(name) > 3 and re.search(rf"\b{name}\b", text) for name in surnames)):
         return "confirmed"
     stem, ending = domain.split(".", 1)
-    exact = stem.replace("-", "") == "".join(words)
+    exact = "".join(words) in (stem.replace("-", ""), stem + ending)  # evertrue.capital is Evertrue Capital
     venture_page, not_live = FOUND_WORDS.search(f"{title} {text}"), len(text) < 600 and s.NOT_LIVE.search(text)
     if len(words) > 1 and (exact and named or in_title) and (venture_page or not_live):
+        return "name"
+    if in_title and len(words) > 1 and stem == words[0] + "cap":  # mettlecap.com for Mettle Capital
         return "name"
     # On a .vc address the short name is enough: worldbuild.vc for Worldbuild Ventures.
     # Other endings need the full name. trenches.fund isn't Trenches Capital.
@@ -369,8 +371,15 @@ def news_rows(others: list[dict], path: str = vc_news.OUTPUT) -> list[dict]:
         rows.append({"id": r["id"], "source": "News", "firm": r["firm"], "city": "", "state": "", "country": r["place"], "registered": r["published"],
                      "phone": "", "sec_filing": r["url"], "filing_date": r["published"], "people": r["person"], "news": r["headline"],
                      "solo_gp": "yes" if re.search(r"\bsolo\b", r["headline"], re.I) else "", "filing_sites": r["site"],
-                     "fund_size": str(dollars(re.sub(r"(?<=\d)\s?(?:million|mn)\b", "M", re.sub(r"USD ?", "$", r["amount"]), flags=re.I)) or "")})
+                     "fund_size": str(news_dollars(r["amount"]) or "")})
     return rows
+
+
+def news_dollars(amount: str) -> int:
+    """US dollars only. Other currencies stay in the headline, since guessing a rate would make up a number."""
+    if not re.match(r"(US)?\$|USD", amount or ""):
+        return 0
+    return dollars(re.sub(r"(?<=\d)\s?(?:million|mn|m)\b", "M", re.sub(r"(?<=\d)\s?(?:billion|bn|b)\b", "B", re.sub(r"USD ?", "$", amount), flags=re.I), flags=re.I))
 
 
 def dollars(text: str) -> int:
@@ -410,7 +419,9 @@ def score(row: dict, today: date) -> int:
     0 means it fails one of the musts (a fault, a named person, a way to reach them), whatever else is true.
     """
     points = FAULT_POINTS.get(row["status"], 0)
-    if not points or not row["people"] or not (row["email"] or row["phone"] or row.get("source") == "News") or row.get("skip"):
+    # A news story names the firm and often its people, so those rows need no phone number or email
+    reachable = row.get("source") == "News" or row["people"] and (row["email"] or row["phone"])
+    if not points or not reachable or row.get("skip"):
         return 0
     if CLEAR_FAULTS.search(row["faults"]):
         points = 60  # a fault that costs them messages makes the best opening line
