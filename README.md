@@ -66,7 +66,9 @@ A website is `confirmed` when the page names a person or the city from the filin
 
 A firm is marked as a solo GP when its filing names one person in charge, apart from a compliance or finance officer. First funds from a single new manager are added from `ALL_VC_LEADS.csv`, because they often file for a fund before they register as an adviser.
 
-The "VC firms" workflow runs daily: new firms first, then the ones checked longest ago. It uses free public data, needs no API key and contacts nobody. "No website found" means the filing lists none and the likely addresses are empty, so ask rather than state it.
+`vc_news.py` adds new firms from the news, mostly ones abroad that never file with the SEC. It uses treg's free daily searches only (11 of 30) and never makes a paid call. Firm names are read from headlines, so those rows are marked "From the news, check first".
+
+The "VC firms" workflow runs daily: new firms first, then the ones checked longest ago. It contacts nobody. The news step needs `TREG_TOKEN`; without it the rest still runs. "No website found" means the filing lists none and the likely addresses are empty, so ask rather than state it.
 
 ## Reading the SEC filing itself
 

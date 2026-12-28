@@ -54,6 +54,7 @@ ADV_REVIEWS_FILE = "ADV_REVIEWS.json"
 ADV_BACKLOG_SINCE = "2023-01-01"
 FRESH_DAYS = 120
 TREG_URL = "https://treg.to/call/"
+GOOGLE = "treg.google.serp.organic"  # 30 free searches a day
 MAX_COST_PER_CALL = "0.005"
 DATABASE_HOSTS = (
     "pitchbook.com", "crunchbase.com", "linkedin.com", "sec.gov", "globaldealflow.com", "aum13f.com",
@@ -107,9 +108,15 @@ class Treg:
         self.spent_micro = 0
         self.out_of_money = False
         self.rejected = False
+        self.free_used: set[str] = set()
 
     @property
     def available(self) -> bool:
+        """A Google search can run: free ones are left today, or there is money for paid ones."""
+        return self.paid_available or bool(self.token) and not self.rejected and GOOGLE not in self.free_used
+
+    @property
+    def paid_available(self) -> bool:
         return (bool(self.token) and not self.out_of_money and not self.rejected
                 and self.spent_micro < self.budget_micro)
 
@@ -118,30 +125,46 @@ class Treg:
         if not self.token:
             return "TREG_TOKEN is not set"
         if self.out_of_money:
-            return "the treg balance is empty"
+            return "today's free searches are used up and the treg balance is empty"
         if self.rejected:
             return "treg rejected the token"
         return "the treg budget for this run is used up" if not self.available else ""
 
-    def call(self, endpoint: str, *, json_body=None, params=None, method="POST"):
-        if not self.available:
+    def call(self, endpoint: str, *, json_body=None, params=None, method="POST", free=False):
+        if free and self.token and not self.rejected and endpoint not in self.free_used:
+            response = self.send(endpoint + ":free", json_body, params, method)
+            if response is None:
+                return None
+            if response.status_code == 200:
+                return self.read(response)
+            if response.status_code in (402, 429):  # today's free calls are gone, so carry on with the paid ones
+                self.free_used.add(endpoint)
+            elif response.status_code in (401, 403):
+                self.rejected = True
+                return None
+        if not self.paid_available:
             return None
-        headers = {"X-Treg-Token": self.token, "X-Treg-Route-Max-Cost": MAX_COST_PER_CALL}
-        try:
-            response = requests.request(
-                method, TREG_URL + endpoint, headers=headers, json=json_body, params=params, timeout=120,
-            )
-        except requests.RequestException:
+        response = self.send(endpoint, json_body, params, method)
+        if response is None:
             return None
         self.spent_micro += int(response.headers.get("x-treg-cost-micro") or 0)
         if response.status_code == 402:
             self.out_of_money = True
-            return None
-        if response.status_code in (401, 403):
+        elif response.status_code in (401, 403):
             self.rejected = True
+        return self.read(response) if response.status_code == 200 else None
+
+    def send(self, endpoint, json_body, params, method):
+        headers = {"X-Treg-Token": self.token, "X-Treg-Route-Max-Cost": MAX_COST_PER_CALL}
+        try:
+            return requests.request(
+                method, TREG_URL + endpoint, headers=headers, json=json_body, params=params, timeout=120,
+            )
+        except requests.RequestException:
             return None
-        if response.status_code != 200:
-            return None
+
+    @staticmethod
+    def read(response):
         try:
             return response.json()
         except ValueError:
@@ -149,7 +172,7 @@ class Treg:
 
     def google(self, query: str) -> list[dict] | None:
         """Google results, or None when the search itself did not run."""
-        data = self.call("treg.google.serp.organic", json_body={"q": query, "limit": 10})
+        data = self.call(GOOGLE, json_body={"q": query, "limit": 10}, free=True)
         if data is None:
             return None
         return (data.get("output") or {}).get("results") or []
@@ -263,7 +286,7 @@ def with_filing(lead: dict, user_agent: str = "") -> dict:
     """
     if not lead.get("crd"):
         return lead
-    agent = user_agent or os.environ.get("VC_FINDER_SEC_USER_AGENT", "").strip() or "vc-finder research"
+    agent = user_agent or os.environ.get("VC_FINDER_SEC_USER_AGENT", "").strip() or "Alamat Studio hi@alamatstudio.com"  # the SEC refuses agents without a contact
     try:
         filing = adv_filing.read_filing(lead["crd"], agent)
     except Exception as error:  # some firms have no PDF; the feed's facts still stand

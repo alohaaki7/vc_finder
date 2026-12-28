@@ -2,11 +2,12 @@
 """
 vc_leads.py - every venture firm that files with the SEC, checked for a broken or missing website.
 
-Two free public sources feed the list:
+Three free sources feed the list:
   1. ALAMAT_ADV_SIGNALS.csv: venture advisers worldwide, any size, refreshed daily. Each firm's own
      Form ADV gives its web addresses, owners and fund sizes.
   2. ALL_VC_LEADS.csv: new funds from managers with no earlier filing. A solo GP often shows up here
      first, before registering as an adviser.
+  3. VC_NEWS.csv: new firms in the news, mostly ones abroad that never file with the SEC (vc_news.py).
 
 New firms are checked first, then the ones checked longest ago. It never contacts anyone.
 
@@ -29,6 +30,7 @@ from urllib.parse import unquote, urljoin
 import requests
 
 import startup_leads as s
+import vc_news
 from adv_filing import ADDRESS_LABEL, contact_names, fetch_text, read_people, read_websites
 from grade_websites import normalize_url
 
@@ -37,7 +39,7 @@ ADVISERS = os.path.join(BASE, "ALAMAT_ADV_SIGNALS.csv")
 FUNDS = os.path.join(BASE, "ALL_VC_LEADS.csv")
 OUTPUT = os.path.join(BASE, "VC_LEADS.csv")
 FIELDS = ["id", "source", "firm", "city", "state", "country", "registered", "fund_size", "solo_gp", "people", "phone",
-          "filing_sites", "website", "website_match", "status", "faults", "email", "sec_filing", "filing_date", "checked_on", "skip", "score"]
+          "filing_sites", "website", "website_match", "status", "faults", "email", "sec_filing", "filing_date", "checked_on", "skip", "score", "news"]
 VENTURE = {"explicit_venture_exemption", "possible_venture_manager"}
 STATUS_ORDER = ["Not working", "Not live yet", "No website found", "Nearly empty", "Has faults", "Check by eye", "Works"]
 
@@ -83,6 +85,8 @@ def vc_domains(name: str) -> list[str]:
     full = "".join(words)
     core = "".join(w for w in words if w not in KIND_WORDS)
     domains = [full + end for end in (".com", ".vc", ".co", ".fund")] if len(full) > 3 else []
+    if len(words) > 1:
+        domains.append("-".join(words) + ".com")
     if len(core) > 2:
         domains += [core + end for end in (".vc", ".capital", ".ventures", ".fund", ".xyz", "cap.com", "vc.com", "capital.com")]
     return list(dict.fromkeys(domains))
@@ -100,8 +104,8 @@ def match_vc(lead: dict, domain: str, source: str) -> str:
                   or any(len(name) > 3 and re.search(rf"\b{name}\b", text) for name in surnames)):
         return "confirmed"
     stem, ending = domain.split(".", 1)
-    exact = stem == "".join(words)
-    venture_page, not_live = FOUND_WORDS.search(text), len(text) < 600 and s.NOT_LIVE.search(text)
+    exact = stem.replace("-", "") == "".join(words)
+    venture_page, not_live = FOUND_WORDS.search(f"{title} {text}"), len(text) < 600 and s.NOT_LIVE.search(text)
     if len(words) > 1 and (exact and named or in_title) and (venture_page or not_live):
         return "name"
     # On a .vc address the short name is enough: worldbuild.vc for Worldbuild Ventures.
@@ -355,6 +359,20 @@ def new_fund_rows(path: str = FUNDS) -> list[dict]:
     return rows
 
 
+def news_rows(others: list[dict], path: str = vc_news.OUTPUT) -> list[dict]:
+    """Firms from the news that aren't on the list already. The name comes from a headline, so it needs a check."""
+    known = {vc_news.key_of(" ".join(firm_words(r["firm"]))) for r in others}
+    rows = []
+    for r in vc_news.read_rows(path):
+        if vc_news.key_of(r["firm"]) in known:
+            continue
+        rows.append({"id": r["id"], "source": "News", "firm": r["firm"], "city": "", "state": "", "country": r["place"], "registered": r["published"],
+                     "phone": "", "sec_filing": r["url"], "filing_date": r["published"], "people": r["person"], "news": r["headline"],
+                     "solo_gp": "yes" if re.search(r"\bsolo\b", r["headline"], re.I) else "", "filing_sites": r["site"],
+                     "fund_size": str(dollars(re.sub(r"(?<=\d)\s?(?:million|mn)\b", "M", re.sub(r"USD ?", "$", r["amount"]), flags=re.I)) or "")})
+    return rows
+
+
 def dollars(text: str) -> int:
     match = re.search(r"\$([\d.,]+)\s*([KMB]?)", text or "")
     return int(float(match[1].replace(",", "")) * {"": 1, "K": 1e3, "M": 1e6, "B": 1e9}[match[2]]) if match else 0
@@ -392,7 +410,7 @@ def score(row: dict, today: date) -> int:
     0 means it fails one of the musts (a fault, a named person, a way to reach them), whatever else is true.
     """
     points = FAULT_POINTS.get(row["status"], 0)
-    if not points or not row["people"] or not (row["email"] or row["phone"]) or row.get("skip"):
+    if not points or not row["people"] or not (row["email"] or row["phone"] or row.get("source") == "News") or row.get("skip"):
         return 0
     if CLEAR_FAULTS.search(row["faults"]):
         points = 60  # a fault that costs them messages makes the best opening line
@@ -422,7 +440,8 @@ def main() -> int:
     advisers = adviser_rows()
     if not advisers:
         raise SystemExit("No venture advisers in the adviser list. The existing leads are kept.")
-    universe = {r["id"]: r for r in advisers + new_fund_rows()}
+    filed = advisers + new_fund_rows()
+    universe = {r["id"]: r for r in filed + news_rows(filed)}
     # New firms first (newest first), then the ones checked longest ago
     fresh = sorted((r for i, r in universe.items() if i not in old), key=lambda r: r["registered"], reverse=True)
     stale = sorted((r for i, r in universe.items() if i in old), key=lambda r: old[r["id"]]["checked_on"])
@@ -441,7 +460,7 @@ def main() -> int:
         people = {r["people"].split(", ")[0].lower() for r in rows.values() if r["source"] == "Adviser filing" and r["people"]}
         shells = shell_amounts(list(rows.values()))
         keep = [{**r, "skip": "copied filing" if r["fund_size"] in shells else
-                 "registered since" if r["source"] != "Adviser filing" and r["people"].lower() in people else ""} for r in rows.values()]
+                 "registered since" if r["source"] == "First fund filing" and r["people"].lower() in people else ""} for r in rows.values()]
         for r in keep:
             r["score"] = score(r, date.fromisoformat(today))
         keep.sort(key=lambda r: (r["registered"], r["id"]), reverse=True)

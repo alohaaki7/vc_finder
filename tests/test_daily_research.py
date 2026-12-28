@@ -288,7 +288,7 @@ class ResearchTests(unittest.TestCase):
 
     def test_budget_stops_calls(self):
         treg = daily_research.Treg("token", 0.0)
-        self.assertFalse(treg.available)
+        self.assertFalse(treg.paid_available)
         self.assertIsNone(treg.call("anything"))
 
 

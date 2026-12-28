@@ -51,7 +51,7 @@ FOR_SALE = re.compile(r"domain (?:name )?(?:is|may be) for sale|buy this domain|
                       r"forsale\.|/forsale|parked free|related searches|dit domein|this domain is (?:registered|parked)|"
                       r"atom\.com/|dynadot|/lander\b|network solutions|buy now for", re.I)
 LOGIN_PAGE = re.compile(r"wp-login|cloudflareaccess|/login\b|/signin\b", re.I)
-NOT_LIVE = re.compile(r"under construction|coming soon|launching soon|site is being built|website is ready to go|welcome to nginx|"
+NOT_LIVE = re.compile(r"under construction|coming soon|coming (?:in )?20\d\d|launching soon|site is being built|website is ready to go|welcome to nginx|"
                       r"page cannot be displayed|domain isn.t connected|site not found|future home of", re.I)
 TEMPLATE_LINK = re.compile(r"""href=["'](?:mailto:[^"']*@(?:mysite|example|yourdomain|domain)\.com|"""
                            r"""https?://(?:www\.)?(?:twitter|x|facebook|instagram|linkedin|youtube)\.com/?)["']""", re.I)

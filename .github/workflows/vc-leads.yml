@@ -34,15 +34,25 @@ jobs:
           playwright install --with-deps chromium
           # pdftotext reads the SEC filings
           command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils)
+      - name: Look for new firms in the news
+        # Free searches only. The website check still runs if this fails.
+        continue-on-error: true
+        env:
+          TREG_TOKEN: ${{ secrets.TREG_TOKEN }}
+        run: python vc_news.py
       - name: Check venture firms
         env:
           VC_FINDER_SEC_USER_AGENT: ${{ secrets.VC_FINDER_SEC_USER_AGENT }}
           LIMIT: ${{ inputs.limit || '500' }}
         run: python vc_leads.py --limit "$LIMIT"
+      - name: Show the news firms
+        if: github.ref != 'refs/heads/main'
+        run: cat VC_NEWS.csv; grep ",News," VC_LEADS.csv || true
       - name: Commit leads
         if: github.ref == 'refs/heads/main'
         run: |
           git add VC_LEADS.csv
+          [ -f VC_NEWS.csv ] && git add VC_NEWS.csv
           if git diff --cached --quiet; then
             echo "Nothing changed."
             exit 0
